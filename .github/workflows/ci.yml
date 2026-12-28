@@ -36,8 +36,8 @@ jobs:
 
       - name: Verify CLI entrypoint and bundled static UI
         run: |
-          rfq-redactor --help
-          python -c "from pathlib import Path; import rfq_redactor; p = Path(rfq_redactor.__file__).parent / 'static' / 'index.html'; assert p.is_file(), f'Missing static asset: {p}'; print('Bundled UI OK:', p)"
+          pdf-redactor --help
+          python -c "from pathlib import Path; import pdf_redactor; p = Path(pdf_redactor.__file__).parent / 'static' / 'index.html'; assert p.is_file(), f'Missing static asset: {p}'; print('Bundled UI OK:', p)"
 
       - name: Run API smoke tests
         run: pytest -v

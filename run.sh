@@ -1,13 +1,13 @@
-@echo off
-setlocal
-cd /d "%~dp0"
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
 
-if not exist ".venv\Scripts\python.exe" (
-    echo Creating virtual environment...
-    python -m venv .venv || exit /b 1
-    echo Installing RFQ Box Redactor...
-    ".venv\Scripts\python.exe" -m pip install --upgrade pip || exit /b 1
-    ".venv\Scripts\python.exe" -m pip install -e . || exit /b 1
-)
+if [ ! -x ".venv/bin/python" ]; then
+  echo "Creating virtual environment..."
+  python3 -m venv .venv
+  echo "Installing PDF Box Redactor..."
+  .venv/bin/python -m pip install --upgrade pip
+  .venv/bin/python -m pip install -e .
+fi
 
-".venv\Scripts\python.exe" -m rfq_redactor %*
+exec .venv/bin/python -m pdf_redactor "$@"

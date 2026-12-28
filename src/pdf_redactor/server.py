@@ -10,14 +10,14 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
-app = FastAPI(title="RFQ PDF Box Redactor")
+app = FastAPI(title="PDF Box Redactor")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
 
 
 def _safe_output_filename(original: str) -> str:
     stem = Path(original).stem
-    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._-") or "rfq"
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._-") or "document"
     return f"redacted_{safe}.pdf"
 
 
@@ -141,8 +141,7 @@ async def redact_pdf(
     finally:
         doc.close()
 
-    # Final check on serialized metadata
-        # Final check on serialized metadata (skip structural keys like "format" and "encryption")
+    # Final check on serialized metadata (skip structural keys like "format" and "encryption")
     verify_doc = pymupdf.open(stream=out_bytes, filetype="pdf")
     try:
         meta = verify_doc.metadata or {}
@@ -153,7 +152,6 @@ async def redact_pdf(
         )
     finally:
         verify_doc.close()
-
 
     out_name = _safe_output_filename(file.filename)
     return Response(

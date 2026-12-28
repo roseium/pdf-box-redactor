@@ -3,8 +3,8 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "rfq-box-redactor"
-version = "0.1.0"
+name = "pdf-box-redactor"
+version = "0.2.0"
 description = "Local drag-to-draw PDF redaction app using PDF.js, FastAPI, and PyMuPDF."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -17,10 +17,10 @@ dependencies = [
 ]
 
 [project.scripts]
-rfq-redactor = "rfq_redactor.cli:main"
+pdf-redactor = "pdf_redactor.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-rfq_redactor = ["static/*"]
+pdf_redactor = ["static/*"]

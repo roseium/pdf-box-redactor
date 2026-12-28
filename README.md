@@ -1,12 +1,12 @@
-# RFQ Box Redactor
+# PDF Box Redactor
 
-Local drag-to-draw PDF redaction tool built with **PDF.js**, **FastAPI**, and **PyMuPDF**. Draw boxes directly over sensitive fields in RFQ PDFs to permanently delete the underlying text glyphs and image pixels, flatten interactive form fields, and scrub metadata—while keeping all unredacted text sharp, searchable, and copyable.
+Local drag-to-draw PDF redaction tool built with **PDF.js**, **FastAPI**, and **PyMuPDF**. Draw boxes directly over sensitive fields in PDFs to permanently delete the underlying text glyphs and image pixels, flatten interactive form fields, and scrub metadata—while keeping all unredacted text sharp, searchable, and copyable.
 
 ## Quick Start (Clone & Run)
 
 ```bash
-git clone [https://github.com/roseium/rfq-box-redactor.git](https://github.com/roseium/rfq-box-redactor.git)
-cd rfq-box-redactor
+git clone [https://github.com/roseium/pdf-box-redactor.git](https://github.com/roseium/pdf-box-redactor.git)
+cd pdf-box-redactor
 ```
 
 * **Windows:** Double-click `run.bat` (or run `.\run.bat` in PowerShell).
@@ -17,14 +17,14 @@ First launch creates `.venv`, installs the app, starts the local server on `http
 ## Direct Pip Install
 
 ```bash
-pip install git+[https://github.com/roseium/rfq-box-redactor.git](https://github.com/roseium/rfq-box-redactor.git)
-rfq-redactor
+pip install git+[https://github.com/roseium/pdf-box-redactor.git](https://github.com/roseium/pdf-box-redactor.git)
+pdf-redactor
 ```
 
 ### CLI Options
 
 ```bash
-rfq-redactor --port 8080 --no-browser
+pdf-redactor --port 8080 --no-browser
 ```
 
 * `--host` — Bind address (default: `127.0.0.1`)
