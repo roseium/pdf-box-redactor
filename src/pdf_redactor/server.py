@@ -4,6 +4,7 @@ import json
 import re
 from collections import defaultdict
 from pathlib import Path
+import sys
 
 import pymupdf
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -11,9 +12,16 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="PDF Box Redactor")
-STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
 
+def _static_dir() -> Path:
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        candidate = Path(sys._MEIPASS) / "pdf_redactor" / "static"
+        if candidate.is_dir():
+            return candidate
+    return Path(__file__).resolve().parent / "static"
+
+STATIC_DIR = _static_dir()
 
 def _safe_output_filename(original: str) -> str:
     stem = Path(original).stem
