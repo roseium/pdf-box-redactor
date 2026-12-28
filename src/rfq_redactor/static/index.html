@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RFQ Box Redactor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #14161a;
+      color: #e8eaed;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      background: #1f2228;
+      border-bottom: 1px solid #30343c;
+    }
+    header h1 {
+      font-size: 15px;
+      font-weight: 600;
+      margin-right: 10px;
+    }
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: #30343c;
+      margin: 0 4px;
+    }
+    button, .file-label {
+      padding: 6px 11px;
+      border-radius: 6px;
+      border: 1px solid #3c424c;
+      background: #2b303a;
+      color: #e8eaed;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled), .file-label:hover { background: #383f4c; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.primary {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) { background: #1d4ed8; }
+    button.danger { border-color: #7f1d1d; color: #fca5a5; }
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+    input[type="file"] { display: none; }
+    .spacer { flex: 1; }
+    .status { font-size: 13px; color: #9ca3af; }
+
+    #banner {
+      display: none;
+      padding: 8px 16px;
+      font-size: 13px;
+      border-bottom: 1px solid transparent;
+    }
+    #banner.ok {
+      display: block;
+      background: #0f291e;
+      color: #86efac;
+      border-color: #166534;
+    }
+    #banner.warn {
+      display: block;
+      background: #2c1f0b;
+      color: #fcd34d;
+      border-color: #92400e;
+    }
+    #banner.err {
+      display: block;
+      background: #2c1215;
+      color: #fca5a5;
+      border-color: #991b1b;
+    }
+
+    #viewer-area {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 24px;
+      transition: background 0.15s;
+    }
+    #viewer-area.drag-over {
+      background: #1b2435;
+      outline: 2px dashed #3b82f6;
+      outline-offset: -12px;
+    }
+    #placeholder {
+      margin-top: 80px;
+      color: #8b92a0;
+      font-size: 15px;
+      text-align: center;
+      line-height: 1.6;
+    }
+    #page-wrapper {
+      position: relative;
+      display: none;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      user-select: none;
+    }
+    #pdf-canvas { display: block; }
+    #overlay-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>RFQ Box Redactor</h1>
+
+    <label class="file-label">
+      Upload PDF
+      <input type="file" id="file-input" accept="application/pdf" />
+    </label>
+
+    <div class="divider"></div>
+    <button id="prev-btn" disabled>Prev</button>
+    <span id="page-info" class="status">No file</span>
+    <button id="next-btn" disabled>Next</button>
+
+    <div class="divider"></div>
+    <button id="zoom-out-btn" disabled>-</button>
+    <span id="zoom-info" class="status">100%</span>
+    <button id="zoom-in-btn" disabled>+</button>
+
+    <div class="divider"></div>
+    <button id="undo-btn" disabled>Undo</button>
+    <button id="clear-btn" class="danger" disabled>Clear Page</button>
+
+    <div class="spacer"></div>
+    <label class="toggle">
+      <input type="checkbox" id="stamp-label" />
+      Stamp [REDACTED]
+    </label>
+    <span id="box-count" class="status">0 boxes</span>
+    <button id="redact-btn" class="primary" disabled>Permanently Redact &amp; Download</button>
+  </header>
+
+  <div id="banner" role="status"></div>
+
+  <main id="viewer-area">
+    <div id="placeholder">
+      Upload or drop an RFQ PDF here.<br />
+      Drag to draw redaction boxes · Click an existing box to remove it.
+    </div>
+    <div id="page-wrapper">
+      <canvas id="pdf-canvas"></canvas>
+      <canvas id="overlay-canvas"></canvas>
+    </div>
+  </main>
+
+  <script type="module">
+    import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.min.mjs";
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.8.69/build/pdf.worker.min.mjs";
+
+    const BASE_SCALE = 1.5;
+    const ZOOM_STEPS = [0.75, 1.0, 1.25, 1.5, 2.0, 2.5];
+
+    const fileInput = document.getElementById("file-input");
+    const prevBtn = document.getElementById("prev-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const zoomOutBtn = document.getElementById("zoom-out-btn");
+    const zoomInBtn = document.getElementById("zoom-in-btn");
+    const undoBtn = document.getElementById("undo-btn");
+    const clearBtn = document.getElementById("clear-btn");
+    const redactBtn = document.getElementById("redact-btn");
+    const stampLabel = document.getElementById("stamp-label");
+    const pageInfo = document.getElementById("page-info");
+    const zoomInfo = document.getElementById("zoom-info");
+    const boxCount = document.getElementById("box-count");
+    const banner = document.getElementById("banner");
+    const viewerArea = document.getElementById("viewer-area");
+    const placeholder = document.getElementById("placeholder");
+    const pageWrapper = document.getElementById("page-wrapper");
+    const pdfCanvas = document.getElementById("pdf-canvas");
+    const overlayCanvas = document.getElementById("overlay-canvas");
+    const pdfCtx = pdfCanvas.getContext("2d");
+    const overlayCtx = overlayCanvas.getContext("2d");
+
+    let pdfDoc = null;
+    let currentFile = null;
+    let currentPage = 1;
+    let zoomIdx = 1; // 1.0 => 100%
+    let boxes = [];  // [{ page: 0, x0, y0, x1, y1 }] normalized 0..1
+    let isDrawing = false;
+    let startX = 0;
+    let startY = 0;
+    let currentRenderTask = null;
+
+    function showBanner(type, message) {
+      banner.className = type;
+      banner.textContent = message;
+    }
+
+    function clearBanner() {
+      banner.className = "";
+      banner.textContent = "";
+    }
+
+    function updateControls() {
+      const hasDoc = Boolean(pdfDoc);
+      const pageIdx = currentPage - 1;
+      const pageBoxes = boxes.filter((b) => b.page === pageIdx);
+
+      prevBtn.disabled = !hasDoc || currentPage <= 1;
+      nextBtn.disabled = !hasDoc || currentPage >= pdfDoc.numPages;
+      zoomOutBtn.disabled = !hasDoc || zoomIdx <= 0;
+      zoomInBtn.disabled = !hasDoc || zoomIdx >= ZOOM_STEPS.length - 1;
+      undoBtn.disabled = !hasDoc || pageBoxes.length === 0;
+      clearBtn.disabled = !hasDoc || pageBoxes.length === 0;
+      redactBtn.disabled = !hasDoc || boxes.length === 0;
+
+      pageInfo.textContent = hasDoc ? `Page ${currentPage} / ${pdfDoc.numPages}` : "No file";
+      zoomInfo.textContent = `${Math.round(ZOOM_STEPS[zoomIdx] * 100)}%`;
+      boxCount.textContent = `${boxes.length} box${boxes.length === 1 ? "" : "es"}`;
+    }
+
+    function hitTestBoxIndex(x, y) {
+      const w = overlayCanvas.width;
+      const h = overlayCanvas.height;
+      const pageIdx = currentPage - 1;
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        const b = boxes[i];
+        if (b.page !== pageIdx) continue;
+        if (x >= b.x0 * w && x <= b.x1 * w && y >= b.y0 * h && y <= b.y1 * h) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    function drawOverlay(previewRect = null) {
+      const w = overlayCanvas.width;
+      const h = overlayCanvas.height;
+      overlayCtx.clearRect(0, 0, w, h);
+
+      const pageIdx = currentPage - 1;
+      for (const b of boxes) {
+        if (b.page !== pageIdx) continue;
+        const x = b.x0 * w;
+        const y = b.y0 * h;
+        const bw = (b.x1 - b.x0) * w;
+        const bh = (b.y1 - b.y0) * h;
+
+        overlayCtx.fillStyle = "rgba(0, 0, 0, 0.85)";
+        overlayCtx.fillRect(x, y, bw, bh);
+        overlayCtx.strokeStyle = "#ef4444";
+        overlayCtx.lineWidth = 2;
+        overlayCtx.strokeRect(x, y, bw, bh);
+      }
+
+      if (previewRect) {
+        overlayCtx.fillStyle = "rgba(239, 68, 68, 0.25)";
+        overlayCtx.fillRect(previewRect.x, previewRect.y, previewRect.w, previewRect.h);
+        overlayCtx.strokeStyle = "#ef4444";
+        overlayCtx.lineWidth = 2;
+        overlayCtx.setLineDash([5, 3]);
+        overlayCtx.strokeRect(previewRect.x, previewRect.y, previewRect.w, previewRect.h);
+        overlayCtx.setLineDash([]);
+      }
+    }
+
+    async function renderPage(pageNum) {
+      if (!pdfDoc) return;
+      if (currentRenderTask) {
+        currentRenderTask.cancel();
+        currentRenderTask = null;
+      }
+
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: BASE_SCALE * ZOOM_STEPS[zoomIdx] });
+
+      pdfCanvas.width = viewport.width;
+      pdfCanvas.height = viewport.height;
+      overlayCanvas.width = viewport.width;
+      overlayCanvas.height = viewport.height;
+
+      const task = page.render({ canvasContext: pdfCtx, viewport });
+      currentRenderTask = task;
+      try {
+        await task.promise;
+      } catch (err) {
+        if (err?.name !== "RenderingCancelledException") throw err;
+        return;
+      } finally {
+        if (currentRenderTask === task) currentRenderTask = null;
+      }
+
+      drawOverlay();
+      updateControls();
+    }
+
+    async function loadPdfFile(file) {
+      if (!file || !file.name.toLowerCase().endsWith(".pdf")) {
+        showBanner("err", "Please select a valid .pdf file.");
+        return;
+      }
+      clearBanner();
+      currentFile = file;
+      boxes = [];
+      currentPage = 1;
+      zoomIdx = 1;
+
+      try {
+        const buffer = await file.arrayBuffer();
+        pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+        placeholder.style.display = "none";
+        pageWrapper.style.display = "inline-block";
+        await renderPage(currentPage);
+      } catch (err) {
+        pdfDoc = null;
+        showBanner("err", `Could not open PDF: ${err.message}`);
+        updateControls();
+      }
+    }
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (file) loadPdfFile(file);
+    });
+
+    viewerArea.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      viewerArea.classList.add("drag-over");
+    });
+    viewerArea.addEventListener("dragleave", () => viewerArea.classList.remove("drag-over"));
+    viewerArea.addEventListener("drop", (e) => {
+      e.preventDefault();
+      viewerArea.classList.remove("drag-over");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) loadPdfFile(file);
+    });
+
+    function getCanvasPoint(e) {
+      const rect = overlayCanvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(overlayCanvas.width, e.clientX - rect.left)),
+        y: Math.max(0, Math.min(overlayCanvas.height, e.clientY - rect.top)),
+      };
+    }
+
+    overlayCanvas.addEventListener("mousedown", (e) => {
+      if (!pdfDoc || e.button !== 0) return;
+      const pt = getCanvasPoint(e);
+      isDrawing = true;
+      startX = pt.x;
+      startY = pt.y;
+    });
+
+    overlayCanvas.addEventListener("mousemove", (e) => {
+      const pt = getCanvasPoint(e);
+      if (!isDrawing) {
+        overlayCanvas.style.cursor = hitTestBoxIndex(pt.x, pt.y) >= 0 ? "pointer" : "crosshair";
+        return;
+      }
+      drawOverlay({
+        x: Math.min(startX, pt.x),
+        y: Math.min(startY, pt.y),
+        w: Math.abs(pt.x - startX),
+        h: Math.abs(pt.y - startY),
+      });
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      if (!isDrawing) return;
+      isDrawing = false;
+
+      const pt = getCanvasPoint(e);
+      const xMin = Math.min(startX, pt.x);
+      const yMin = Math.min(startY, pt.y);
+      const xMax = Math.max(startX, pt.x);
+      const yMax = Math.max(startY, pt.y);
+
+      if (xMax - xMin < 4 && yMax - yMin < 4) {
+        const hitIdx = hitTestBoxIndex(pt.x, pt.y);
+        if (hitIdx >= 0) boxes.splice(hitIdx, 1);
+      } else if (xMax - xMin >= 4 && yMax - yMin >= 4) {
+        boxes.push({
+          page: currentPage - 1,
+          x0: xMin / overlayCanvas.width,
+          y0: yMin / overlayCanvas.height,
+          x1: xMax / overlayCanvas.width,
+          y1: yMax / overlayCanvas.height,
+        });
+      }
+      drawOverlay();
+      updateControls();
+    });
+
+    function undoCurrentPage() {
+      const pageIdx = currentPage - 1;
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        if (boxes[i].page === pageIdx) {
+          boxes.splice(i, 1);
+          break;
+        }
+      }
+      drawOverlay();
+      updateControls();
+    }
+
+    prevBtn.addEventListener("click", () => {
+      if (currentPage > 1) { currentPage -= 1; renderPage(currentPage); }
+    });
+    nextBtn.addEventListener("click", () => {
+      if (pdfDoc && currentPage < pdfDoc.numPages) { currentPage += 1; renderPage(currentPage); }
+    });
+    zoomOutBtn.addEventListener("click", () => {
+      if (zoomIdx > 0) { zoomIdx -= 1; renderPage(currentPage); }
+    });
+    zoomInBtn.addEventListener("click", () => {
+      if (zoomIdx < ZOOM_STEPS.length - 1) { zoomIdx += 1; renderPage(currentPage); }
+    });
+    undoBtn.addEventListener("click", undoCurrentPage);
+    clearBtn.addEventListener("click", () => {
+      const pageIdx = currentPage - 1;
+      boxes = boxes.filter((b) => b.page !== pageIdx);
+      drawOverlay();
+      updateControls();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (!pdfDoc) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undoCurrentPage();
+      } else if (e.key === "ArrowLeft" && currentPage > 1) {
+        currentPage -= 1;
+        renderPage(currentPage);
+      } else if (e.key === "ArrowRight" && currentPage < pdfDoc.numPages) {
+        currentPage += 1;
+        renderPage(currentPage);
+      } else if (e.key === "Escape" && isDrawing) {
+        isDrawing = false;
+        drawOverlay();
+      }
+    });
+
+    redactBtn.addEventListener("click", async () => {
+      if (!currentFile || boxes.length === 0) return;
+
+      clearBanner();
+      redactBtn.disabled = true;
+      redactBtn.textContent = "Redacting...";
+      try {
+        const formData = new FormData();
+        formData.append("file", currentFile);
+        formData.append("boxes_json", JSON.stringify(boxes));
+        formData.append("stamp_label", String(stampLabel.checked));
+
+        const res = await fetch("/redact", { method: "POST", body: formData });
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try {
+            const data = await res.json();
+            if (data.detail) detail = data.detail;
+          } catch (_) {}
+          throw new Error(detail);
+        }
+
+        const disposition = res.headers.get("Content-Disposition") || "";
+        const match = disposition.match(/filename="([^"]+)"/);
+        const filename = match ? match[1] : `redacted_${currentFile.name}`;
+
+        const applied = res.headers.get("X-Boxes-Applied") ?? String(boxes.length);
+        const charsBefore = res.headers.get("X-Chars-Before") ?? "?";
+        const charsAfter = res.headers.get("X-Chars-After") ?? "?";
+        const metaScrubbed = res.headers.get("X-Metadata-Scrubbed") === "true";
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        const isClean = charsAfter === "0" && metaScrubbed;
+        showBanner(
+          isClean ? "ok" : "warn",
+          `Saved ${filename} — ${applied} box(es), ${charsBefore} chars removed, ${charsAfter} remaining under boxes, metadata scrubbed: ${metaScrubbed ? "yes" : "check manually"}.`
+        );
+      } catch (err) {
+        showBanner("err", `Redaction failed: ${err.message}`);
+      } finally {
+        redactBtn.textContent = "Permanently Redact & Download";
+        updateControls();
+      }
+    });
+  </script>
+</body>
+</html>
