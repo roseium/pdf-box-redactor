@@ -142,13 +142,18 @@ async def redact_pdf(
         doc.close()
 
     # Final check on serialized metadata
+        # Final check on serialized metadata (skip structural keys like "format" and "encryption")
     verify_doc = pymupdf.open(stream=out_bytes, filetype="pdf")
     try:
+        meta = verify_doc.metadata or {}
         metadata_scrubbed = not any(
-            (v or "").strip() for v in (verify_doc.metadata or {}).values()
+            str(v).strip()
+            for k, v in meta.items()
+            if k not in {"format", "encryption"} and v is not None
         )
     finally:
         verify_doc.close()
+
 
     out_name = _safe_output_filename(file.filename)
     return Response(
