@@ -125,6 +125,23 @@
       left: 0;
       cursor: crosshair;
     }
+    .app-footer {
+      margin-top: 24px;
+      padding: 12px 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.6;
+    }
+    .app-footer a {
+      color: #60a5fa;
+      text-decoration: none;
+    }
+    .app-footer a:hover {
+      text-decoration: underline;
+    }
+
   </style>
 </head>
 <body>
@@ -514,5 +531,11 @@
       }
     });
   </script>
+  <footer class="app-footer">
+    PDF Box Redactor &middot; Licensed under
+    <a href="/license" target="_blank" rel="noopener noreferrer">AGPL-3.0</a>
+    (uses PyMuPDF) &middot;
+    <a href="https://github.com/roseium/pdf-box-redactor" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
+  </footer>
 </body>
 </html>

@@ -5,6 +5,9 @@ import re
 from collections import defaultdict
 from pathlib import Path
 import sys
+import importlib.metadata
+import sys
+from fastapi.responses import PlainTextResponse, Response
 
 import pymupdf
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -13,6 +16,37 @@ from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="PDF Box Redactor")
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
+SOURCE_URL = "https://github.com/roseium/pdf-box-redactor"
+
+def _read_license_text() -> str:
+    candidates: list[Path] = []
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        candidates.append(Path(sys._MEIPASS) / "LICENSE")
+    candidates.append(Path(__file__).resolve().parents[2] / "LICENSE")
+    for path in candidates:
+        if path.is_file():
+            return path.read_text(encoding="utf-8")
+
+    # Fallback for non-editable wheel installs (e.g., `pip install .` in CI)
+    try:
+        dist = importlib.metadata.distribution("pdf-box-redactor")
+        for f in dist.files or ():
+            if f.name.upper() == "LICENSE" and f.parts and f.parts[0].endswith(".dist-info"):
+                p = Path(dist.locate_file(f))
+                if p.is_file():
+                    return p.read_text(encoding="utf-8")
+    except importlib.metadata.PackageNotFoundError:
+        pass
+
+    return (
+        "PDF Box Redactor is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only).\n"
+        f"Source code: {SOURCE_URL}\n"
+        f"License file: {SOURCE_URL}/blob/main/LICENSE\n"
+    )
+
+@app.get("/license", response_class=PlainTextResponse)
+async def license_text() -> str:
+    return _read_license_text()
 
 def _static_dir() -> Path:
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):

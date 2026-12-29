@@ -11,6 +11,7 @@ import webbrowser
 import uvicorn
 
 from pdf_redactor.server import app
+from pdf_redactor import __version__
 
 
 def _pick_port(preferred: int = 8000) -> int:
@@ -39,7 +40,11 @@ def _open_when_ready(url: str, timeout_s: float = 20.0) -> None:
 def main() -> None:
     port = _pick_port(8000)
     url = f"http://127.0.0.1:{port}"
-    print(f"PDF Box Redactor is running at {url}")
+    print(f"PDF Box Redactor v{__version__}")
+    print("License: AGPL-3.0-only (uses PyMuPDF)")
+    print("Source:  https://github.com/roseium/pdf-box-redactor")
+    print(f"App:     {url}")
+    print(f"License text: {url}/license")
     print("Leave this window open while using the app. Close it to stop.")
     if port != 8000:
         print(f"(Port 8000 was already in use, so port {port} was selected.)")

@@ -134,3 +134,14 @@ def test_redact_rejects_invalid_inputs() -> None:
         data={"boxes_json": json.dumps([{"page": 99, "x0": 0.1, "y0": 0.1, "x1": 0.2, "y1": 0.2}])},
     )
     assert resp.status_code == 400
+
+def test_license_endpoint_and_ui_notice() -> None:
+    lic = client.get("/license")
+    assert lic.status_code == 200
+    assert "GNU AFFERO GENERAL PUBLIC LICENSE" in lic.text or "AGPL-3.0-only" in lic.text
+
+    home = client.get("/")
+    assert home.status_code == 200
+    assert 'href="/license"' in home.text
+    assert "https://github.com/roseium/pdf-box-redactor" in home.text
+    assert "AGPL-3.0" in home.text

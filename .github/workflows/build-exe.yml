@@ -28,7 +28,7 @@ jobs:
 
       - name: Build PDFBoxRedactor.exe
         run: |
-          pyinstaller --name "PDFBoxRedactor" --onefile --console --add-data "src\pdf_redactor\static;pdf_redactor\static" --collect-all pymupdf --collect-submodules uvicorn launch_app.py
+          pyinstaller --name "PDFBoxRedactor" --onefile --console --add-data "src\pdf_redactor\static;pdf_redactor\static" --add-data "LICENSE;." --version-file version_info.txt --collect-all pymupdf --collect-submodules uvicorn launch_app.py
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
