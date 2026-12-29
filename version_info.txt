@@ -1,8 +1,8 @@
 # UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(0, 2, 0, 0),
-    prodvers=(0, 2, 0, 0),
+    filevers=(0, 2, 2, 0),
+    prodvers=(0, 2, 2, 0),
     mask=0x3F,
     flags=0x0,
     OS=0x40004,
@@ -17,12 +17,12 @@ VSVersionInfo(
         [
           StringStruct('CompanyName', 'roseium (github.com/roseium/pdf-box-redactor)'),
           StringStruct('FileDescription', 'PDF Box Redactor (AGPL-3.0-only)'),
-          StringStruct('FileVersion', '0.2.0.0'),
+          StringStruct('FileVersion', '0.2.2.0'),
           StringStruct('InternalName', 'PDFBoxRedactor'),
-          StringStruct('LegalCopyright', 'AGPL-3.0-only. Source: https://github.com/roseium/pdf-box-redactor'),
+          StringStruct('LegalCopyright', 'Copyright (C) 2026 roseium. AGPL-3.0-only. Source: https://github.com/roseium/pdf-box-redactor'),
           StringStruct('OriginalFilename', 'PDFBoxRedactor.exe'),
           StringStruct('ProductName', 'PDF Box Redactor'),
-          StringStruct('ProductVersion', '0.2.0')
+          StringStruct('ProductVersion', '0.2.2')
         ]
       )
     ]),
